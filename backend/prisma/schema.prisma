@@ -1,0 +1,728 @@
+// MySQL — Hệ thống quản lý phòng gym (theo SPECIFICATION.md)
+// Chạy: npx prisma generate && npx prisma migrate dev
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Enums ---
+
+enum UserRole {
+  ADMIN
+  STAFF
+  TRAINER
+  MEMBER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum PackageType {
+  DAY_PASS
+  MONTHLY
+  QUARTERLY
+  SEMI_ANNUAL
+  ANNUAL
+  PT_PACKAGE
+  GROUP_CLASS_PACKAGE
+  CUSTOM
+}
+
+enum SubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  SUSPENDED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PAID
+  PARTIAL
+  REFUNDED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  VNPAY
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+/// Check-in tại phòng gym (không dùng thẻ/QR). Lớp nhóm / PT: luồng yêu cầu HLV riêng.
+enum CheckInSource {
+  STAFF_MANUAL // Quầy lễ tân / nhân viên ghi nhận
+  MEMBER_GYM_VISIT // Hội viên tự xác nhận đã đến tập (không gắn buổi lớp)
+  PT_TRAINER_APPROVED // Sau khi HLV duyệt check-in buổi PT
+}
+
+enum PtBookingStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum ClassScheduleStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum EnrollmentStatus {
+  ENROLLED
+  CANCELLED
+  ATTENDED
+  NO_SHOW
+}
+
+enum ClassCheckInRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  SYSTEM
+  RENEWAL
+  CLASS_REMINDER
+  PT_REMINDER
+  PAYMENT
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum PtCheckInRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TrainerMemberApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// --- Core auth & users ---
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  fullName      String    @map("full_name")
+  phone         String?
+  avatarUrl     String?   @map("avatar_url") @db.LongText
+  role          UserRole
+  isActive      Boolean   @default(true) @map("is_active")
+  emailVerified Boolean   @default(true) @map("email_verified")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  member                   Member?
+  trainer                  Trainer?
+  notifications            Notification[]
+  articles                 Article[]
+  passwordResetTokens      PasswordResetToken[]
+  refreshTokens            RefreshToken[]
+  emailVerificationTokens  EmailVerificationToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  otpHash   String    @map("otp_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  otpHash   String   @map("otp_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+// --- Hội viên ---
+
+model Member {
+  id           String    @id @default(cuid())
+  userId       String    @unique @map("user_id")
+  memberCode   String    @unique @map("member_code")
+  idCard       String?   @map("id_card")
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  gender       Gender?
+  address      String?   @db.Text
+  cardPhotoUrl String?   @map("card_photo_url") @db.LongText
+  notes        String?   @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptions   MemberSubscription[]
+  invoices        Invoice[]
+  checkIns        CheckIn[]
+  ptBookings         PtBooking[]
+  ptSessions         PtSession[]
+  classEnrollments   ClassEnrollment[]
+  bodyMetrics        BodyMetric[]
+  workoutPlans       WorkoutPlan[]
+  articleSaves       MemberArticleSave[]
+  ptCheckInRequests      PtCheckInRequest[]
+  trainerApprovals       TrainerMemberApproval[]
+  classCheckInRequests   ClassCheckInRequest[]
+
+  @@index([memberCode])
+  @@map("members")
+}
+
+// --- Huấn luyện viên ---
+
+model Trainer {
+  id                 String   @id @default(cuid())
+  userId             String     @unique @map("user_id")
+  bio                String?    @db.Text
+  specialties        String?    @db.Text
+  certificateSummary String?    @map("certificate_summary") @db.Text
+  pricePerSession    Decimal    @map("price_per_session") @db.Decimal(12, 2)
+  commissionPercent  Decimal?   @map("commission_percent") @db.Decimal(5, 2)
+  isActive           Boolean    @default(true) @map("is_active")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ptBookings         PtBooking[]
+  ptSessions         PtSession[]
+  classSchedules     ClassSchedule[]
+  workoutPlans       WorkoutPlan[]
+  payrollEntries     TrainerPayroll[]
+  ptCheckInRequests       PtCheckInRequest[]
+  packageAssignments      PackageTrainerAssignment[]
+  memberApprovals         TrainerMemberApproval[]
+  assignedClassCheckIns   ClassCheckInRequest[] @relation("ClassCheckInScheduleTrainer")
+  reviewedClassCheckIns   ClassCheckInRequest[] @relation("ClassCheckInReviewer")
+
+  @@map("trainers")
+}
+
+// --- Gói tập & đăng ký ---
+
+model MembershipPackage {
+  id                     String      @id @default(cuid())
+  name                   String
+  slug                   String      @unique
+  description            String?     @db.Text
+  ptProgramDescription   String?     @map("pt_program_description") @db.Text
+  packageType            PackageType @map("package_type")
+  durationDays           Int         @map("duration_days")
+  price                  Decimal     @db.Decimal(12, 2)
+  ptSessionsIncluded     Int         @default(0) @map("pt_sessions_included")
+  includesGroupClasses   Boolean     @default(false) @map("includes_group_classes")
+  maxGroupClassesPerMonth Int?       @map("max_group_classes_per_month")
+  isActive               Boolean     @default(true) @map("is_active")
+  createdAt              DateTime    @default(now()) @map("created_at")
+  updatedAt              DateTime    @updatedAt @map("updated_at")
+
+  subscriptions          MemberSubscription[]
+  packageAnnouncements   PackageAnnouncement[]
+  trainerAssignments     PackageTrainerAssignment[]
+  groupClassAccess       PackageGroupClassAccess[]
+
+  @@map("membership_packages")
+}
+
+model PackageTrainerAssignment {
+  id        String   @id @default(cuid())
+  packageId String   @map("package_id")
+  trainerId String   @map("trainer_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  package MembershipPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  trainer Trainer           @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, trainerId])
+  @@index([trainerId])
+  @@map("package_trainer_assignments")
+}
+
+/// Lớp nhóm được phép với gói (hội viên chỉ xem/đăng ký lịch thuộc các môn này khi gói còn hiệu lực).
+model PackageGroupClassAccess {
+  id           String   @id @default(cuid())
+  packageId    String   @map("package_id")
+  groupClassId String   @map("group_class_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  package    MembershipPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  groupClass GroupClass        @relation(fields: [groupClassId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, groupClassId])
+  @@index([groupClassId])
+  @@map("package_group_class_access")
+}
+
+model TrainerMemberApproval {
+  id         String                      @id @default(cuid())
+  trainerId  String                      @map("trainer_id")
+  memberId   String                      @map("member_id")
+  status     TrainerMemberApprovalStatus @default(PENDING)
+  memberNote String?                     @map("member_note") @db.VarChar(500)
+  createdAt  DateTime                    @default(now()) @map("created_at")
+  reviewedAt DateTime?                   @map("reviewed_at")
+
+  trainer Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  member  Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([trainerId, memberId])
+  @@index([trainerId, status])
+  @@map("trainer_member_approvals")
+}
+
+model DiscountCode {
+  id         String    @id @default(cuid())
+  code       String    @unique
+  isPercent  Boolean   @map("is_percent")
+  value      Decimal   @db.Decimal(12, 2)
+  maxUses    Int?      @map("max_uses")
+  usedCount  Int       @default(0) @map("used_count")
+  validFrom  DateTime  @map("valid_from")
+  validTo    DateTime  @map("valid_to")
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  subscriptions MemberSubscription[]
+
+  @@map("discount_codes")
+}
+
+model MemberSubscription {
+  id                  String             @id @default(cuid())
+  memberId            String             @map("member_id")
+  packageId           String             @map("package_id")
+  discountCodeId      String?            @map("discount_code_id")
+  startDate           DateTime           @map("start_date") @db.Date
+  endDate             DateTime           @map("end_date") @db.Date
+  status              SubscriptionStatus
+  remainingPtSessions Int?               @map("remaining_pt_sessions")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+
+  member       Member            @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  package      MembershipPackage @relation(fields: [packageId], references: [id])
+  discountCode DiscountCode?     @relation(fields: [discountCodeId], references: [id])
+  invoices     Invoice[]
+
+  @@index([memberId])
+  @@index([status, endDate])
+  @@map("member_subscriptions")
+}
+
+// --- Thanh toán ---
+
+model Invoice {
+  id             String        @id @default(cuid())
+  invoiceNumber  String        @unique @map("invoice_number")
+  memberId       String        @map("member_id")
+  subscriptionId String?       @map("subscription_id")
+  subtotal       Decimal       @db.Decimal(12, 2)
+  discountAmount Decimal       @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  taxAmount      Decimal       @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalAmount    Decimal       @map("total_amount") @db.Decimal(12, 2)
+  status         InvoiceStatus
+  dueDate        DateTime?     @map("due_date") @db.Date
+  notes          String?       @db.Text
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  member       Member              @relation(fields: [memberId], references: [id])
+  subscription MemberSubscription? @relation(fields: [subscriptionId], references: [id])
+  payments     Payment[]
+
+  @@index([memberId])
+  @@index([status, createdAt])
+  @@map("invoices")
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  invoiceId       String        @map("invoice_id")
+  amount          Decimal       @db.Decimal(12, 2)
+  method          PaymentMethod
+  status          PaymentStatus
+  transactionRef  String?       @map("transaction_ref")
+  gatewayPayload  Json?         @map("gateway_payload")
+  paidAt          DateTime?     @map("paid_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@index([transactionRef])
+  @@map("payments")
+}
+
+// --- Check-in ---
+
+model CheckIn {
+  id          String        @id @default(cuid())
+  memberId    String        @map("member_id")
+  checkedInAt DateTime      @map("checked_in_at")
+  checkedOutAt DateTime?    @map("checked_out_at")
+  source      CheckInSource
+  note        String?       @db.VarChar(255)
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, checkedInAt])
+  @@map("check_ins")
+}
+
+// --- PT ---
+
+model PtBooking {
+  id             String            @id @default(cuid())
+  memberId       String            @map("member_id")
+  trainerId      String            @map("trainer_id")
+  scheduledStart DateTime          @map("scheduled_start")
+  scheduledEnd   DateTime          @map("scheduled_end")
+  status         PtBookingStatus
+  notes          String?           @db.Text
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  member   Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  trainer  Trainer   @relation(fields: [trainerId], references: [id])
+  session         PtSession?
+  checkInRequest  PtCheckInRequest?
+
+  @@index([trainerId, scheduledStart])
+  @@index([memberId])
+  @@map("pt_bookings")
+}
+
+model PtSession {
+  id             String   @id @default(cuid())
+  bookingId      String   @unique @map("booking_id")
+  trainerId      String   @map("trainer_id")
+  memberId       String   @map("member_id")
+  completedAt    DateTime @map("completed_at")
+  trainerRating  Int?     @map("trainer_rating")
+  memberFeedback String?  @map("member_feedback") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  booking PtBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  trainer Trainer   @relation(fields: [trainerId], references: [id])
+  member  Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId, completedAt])
+  @@map("pt_sessions")
+}
+
+model PtCheckInRequest {
+  id         String                 @id @default(cuid())
+  bookingId  String                 @unique @map("booking_id")
+  memberId   String                 @map("member_id")
+  trainerId  String                 @map("trainer_id")
+  status     PtCheckInRequestStatus @default(PENDING)
+  note       String?                @db.VarChar(500)
+  reviewedAt DateTime?              @map("reviewed_at")
+  createdAt  DateTime               @default(now()) @map("created_at")
+
+  booking PtBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  member  Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  trainer Trainer   @relation(fields: [trainerId], references: [id])
+
+  @@index([trainerId, status])
+  @@map("pt_check_in_requests")
+}
+
+model WorkoutPlan {
+  id        String   @id @default(cuid())
+  trainerId String   @map("trainer_id")
+  memberId  String   @map("member_id")
+  title     String
+  content   Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  trainer Trainer @relation(fields: [trainerId], references: [id])
+  member  Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+  @@map("workout_plans")
+}
+
+model TrainerPayroll {
+  id          String   @id @default(cuid())
+  trainerId   String   @map("trainer_id")
+  periodYear  Int      @map("period_year")
+  periodMonth Int      @map("period_month")
+  totalSessions Int    @map("total_sessions")
+  grossAmount Decimal  @map("gross_amount") @db.Decimal(12, 2)
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  trainer Trainer @relation(fields: [trainerId], references: [id])
+
+  @@unique([trainerId, periodYear, periodMonth])
+  @@map("trainer_payroll")
+}
+
+model PackageAnnouncement {
+  id                 String             @id @default(cuid())
+  title              String
+  slug               String?            @unique
+  summary            String?            @db.Text
+  body               String?            @db.LongText
+  eventDate          DateTime?          @map("event_date")
+  trainerDisplayName String?            @map("trainer_display_name") @db.VarChar(200)
+  packageId          String?            @map("package_id")
+  ctaLabel           String?            @map("cta_label") @db.VarChar(120)
+  status             AnnouncementStatus @default(DRAFT)
+  publishedAt        DateTime?          @map("published_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  package MembershipPackage? @relation(fields: [packageId], references: [id])
+
+  @@index([status, eventDate])
+  @@map("package_announcements")
+}
+
+// --- Lớp nhóm ---
+
+model GroupClass {
+  id                    String   @id @default(cuid())
+  name                  String
+  description           String?  @db.Text
+  defaultDurationMinutes Int     @map("default_duration_minutes")
+  isActive              Boolean  @default(true) @map("is_active")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  schedules      ClassSchedule[]
+  packageAccesses PackageGroupClassAccess[]
+
+  @@map("group_classes")
+}
+
+model ClassSchedule {
+  id             String              @id @default(cuid())
+  groupClassId   String              @map("group_class_id")
+  trainerId      String?             @map("trainer_id")
+  roomName       String              @map("room_name")
+  startTime      DateTime            @map("start_time")
+  endTime        DateTime            @map("end_time")
+  maxCapacity    Int                 @map("max_capacity")
+  minCapacity    Int                 @default(1) @map("min_capacity")
+  status         ClassScheduleStatus
+  cancelReason   String?             @map("cancel_reason") @db.VarChar(500)
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  groupClass           GroupClass              @relation(fields: [groupClassId], references: [id])
+  trainer              Trainer?                @relation(fields: [trainerId], references: [id])
+  enrollments          ClassEnrollment[]
+  classCheckInRequests ClassCheckInRequest[]
+
+  @@index([startTime])
+  @@map("class_schedules")
+}
+
+model ClassEnrollment {
+  id          String             @id @default(cuid())
+  scheduleId  String             @map("schedule_id")
+  memberId    String             @map("member_id")
+  status      EnrollmentStatus
+  enrolledAt  DateTime           @default(now()) @map("enrolled_at")
+  cancelledAt DateTime?          @map("cancelled_at")
+
+  schedule       ClassSchedule         @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  member         Member                @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  checkInRequest ClassCheckInRequest?
+
+  @@unique([scheduleId, memberId])
+  @@index([memberId])
+  @@map("class_enrollments")
+}
+
+model ClassCheckInRequest {
+  id                    String                    @id @default(cuid())
+  enrollmentId          String                    @unique @map("enrollment_id")
+  memberId              String                    @map("member_id")
+  scheduleId            String                    @map("schedule_id")
+  trainerId             String?                   @map("trainer_id")
+  status                ClassCheckInRequestStatus @default(PENDING)
+  memberNote            String?                   @map("member_note") @db.VarChar(500)
+  trainerNote           String?                   @map("trainer_note") @db.VarChar(500)
+  reviewedAt            DateTime?                 @map("reviewed_at")
+  reviewedByTrainerId   String?                   @map("reviewed_by_trainer_id")
+  createdAt             DateTime                  @default(now()) @map("created_at")
+  updatedAt             DateTime                  @updatedAt @map("updated_at")
+
+  enrollment        ClassEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  member            Member          @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  schedule          ClassSchedule   @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  trainer           Trainer? @relation("ClassCheckInScheduleTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
+  reviewedByTrainer Trainer? @relation("ClassCheckInReviewer", fields: [reviewedByTrainerId], references: [id], onDelete: SetNull)
+
+  @@index([trainerId, status])
+  @@index([scheduleId])
+  @@map("class_check_in_requests")
+}
+
+// --- Chỉ số cơ thể & thiết bị ---
+
+model BodyMetric {
+  id         String   @id @default(cuid())
+  memberId   String   @map("member_id")
+  weightKg   Decimal? @map("weight_kg") @db.Decimal(6, 2)
+  heightCm   Decimal? @map("height_cm") @db.Decimal(6, 2)
+  bmi        Decimal? @db.Decimal(5, 2)
+  recordedAt DateTime @map("recorded_at")
+  note       String?  @db.VarChar(500)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, recordedAt])
+  @@map("body_metrics")
+}
+
+model Equipment {
+  id               String    @id @default(cuid())
+  name             String
+  serialNumber     String?   @map("serial_number")
+  status           String    @db.VarChar(50)
+  lastMaintenance  DateTime? @map("last_maintenance") @db.Date
+  notes            String?   @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@map("equipment")
+}
+
+// --- Thông báo ---
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  title     String
+  body      String           @db.Text
+  type      NotificationType
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// --- Bài viết ---
+
+model ArticleTopic {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?  @db.Text
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  articles Article[]
+
+  @@map("article_topics")
+}
+
+model Article {
+  id            String        @id @default(cuid())
+  title         String
+  slug          String?       @unique
+  summary       String?       @db.Text
+  content       String        @db.LongText
+  coverImageUrl String?       @map("cover_image_url") @db.LongText
+  status        ArticleStatus @default(DRAFT)
+
+  topicId  String? @map("topic_id")
+  authorId String  @map("author_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  author User          @relation(fields: [authorId], references: [id])
+  topic  ArticleTopic? @relation(fields: [topicId], references: [id])
+  saves  MemberArticleSave[]
+
+  @@index([status, createdAt])
+  @@index([topicId])
+  @@map("articles")
+}
+
+model MemberArticleSave {
+  id        String   @id @default(cuid())
+  memberId  String   @map("member_id")
+  articleId String   @map("article_id")
+  savedAt   DateTime @default(now()) @map("saved_at")
+
+  member  Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, articleId])
+  @@index([articleId, savedAt])
+  @@map("member_article_saves")
+}

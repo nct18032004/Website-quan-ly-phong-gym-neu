@@ -1,0 +1,340 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  color: #0f172a;
+  background-color: #e8eef5;
+  background-image:
+    radial-gradient(ellipse 100% 80% at 0% 0%, rgba(34, 197, 94, 0.09), transparent 55%),
+    radial-gradient(ellipse 80% 60% at 100% 20%, rgba(14, 165, 233, 0.06), transparent 50%),
+    radial-gradient(ellipse 70% 50% at 50% 100%, rgba(99, 102, 241, 0.05), transparent 45%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(22, 163, 74, 0.22);
+  color: #0f172a;
+}
+
+/* Khung nội dung — glass + viền mềm */
+.app-content-shell {
+  @apply relative min-h-[calc(100vh-112px)] overflow-hidden rounded-2xl border border-white/60 bg-white/95 p-5 shadow-glass md:p-8;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 40px -12px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+  background-image:
+    radial-gradient(ellipse 120% 80% at 100% -20%, rgba(22, 163, 74, 0.07), transparent 52%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.95));
+  backdrop-filter: blur(12px);
+}
+
+/* Khung nội dung admin */
+.admin-content-shell {
+  @apply relative min-h-[calc(100vh-112px)] overflow-hidden rounded-2xl border border-violet-200/50 bg-white/95 p-5 shadow-glass md:p-8;
+  box-shadow:
+    0 1px 2px rgba(79, 70, 229, 0.06),
+    0 16px 48px -16px rgba(79, 70, 229, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.85) inset;
+  background-image:
+    radial-gradient(ellipse 120% 80% at 8% -8%, rgba(79, 70, 229, 0.11), transparent 50%),
+    radial-gradient(ellipse 100% 70% at 105% 15%, rgba(16, 185, 129, 0.09), transparent 48%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(250, 245, 255, 0.35));
+  backdrop-filter: blur(12px);
+}
+
+/* Sidebar vận hành */
+.app-sider-surface {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 55%, #f1f5f9 100%);
+  box-shadow: 4px 0 24px -8px rgba(15, 23, 42, 0.06);
+}
+
+.app-sider-brand {
+  background: linear-gradient(90deg, rgba(22, 163, 74, 0.08), transparent);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+/* Menu sidebar (light) — pill selected */
+.app-side-menu.ant-menu-light.ant-menu-root.ant-menu-inline {
+  border-inline-end: none !important;
+}
+.app-side-menu.ant-menu-light .ant-menu-item {
+  margin-inline: 10px !important;
+  margin-block: 2px !important;
+  width: calc(100% - 20px) !important;
+  border-radius: 10px !important;
+  height: 40px !important;
+  line-height: 40px !important;
+}
+.app-side-menu.ant-menu-light .ant-menu-item .anticon {
+  font-size: 16px;
+}
+.app-side-menu.ant-menu-light .ant-menu-item-selected {
+  background: linear-gradient(
+    90deg,
+    rgba(22, 163, 74, 0.14),
+    rgba(16, 185, 129, 0.08)
+  ) !important;
+  color: #15803d !important;
+  font-weight: 600;
+}
+.app-side-menu.ant-menu-light .ant-menu-item-selected::after {
+  display: none !important;
+}
+.app-side-menu.ant-menu-light .ant-menu-item:hover:not(.ant-menu-item-selected) {
+  background: rgba(15, 23, 42, 0.04) !important;
+}
+
+/* Admin sider */
+.admin-sider-surface {
+  background: linear-gradient(165deg, #0a0f1a 0%, #0c1222 40%, #111827 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
+.admin-side-menu.ant-menu-dark.ant-menu-root.ant-menu-inline {
+  border-inline-end: none !important;
+  background: transparent !important;
+}
+.admin-side-menu.ant-menu-dark .ant-menu-item {
+  margin-inline: 10px !important;
+  margin-block: 2px !important;
+  width: calc(100% - 20px) !important;
+  border-radius: 10px !important;
+  height: 40px !important;
+  line-height: 40px !important;
+}
+.admin-side-menu.ant-menu-dark .ant-menu-item-selected {
+  background: linear-gradient(90deg, rgba(22, 163, 74, 0.28), rgba(16, 185, 129, 0.12)) !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+.admin-side-menu.ant-menu-dark .ant-menu-item-selected::after {
+  display: none !important;
+}
+
+/* Sticky header — glass */
+.app-header-glass {
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+}
+
+/* Thẻ thống kê dashboard */
+.stat-surface {
+  @apply relative overflow-hidden rounded-2xl border border-slate-100/90 bg-white p-5 shadow-sm transition-all duration-300;
+}
+.stat-surface:hover {
+  @apply border-emerald-200/60 shadow-md;
+  transform: translateY(-1px);
+}
+.stat-surface::before {
+  content: "";
+  @apply absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 via-emerald-400 to-teal-400;
+}
+
+/* Article content rendered from base64 HTML (admin editor) */
+.article-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.article-content p {
+  white-space: pre-wrap;
+}
+.article-content .rich-html-content p {
+  white-space: normal;
+}
+
+/* HTML từ React Quill / editor — hiển thị công khai */
+.rich-html-content {
+  line-height: 1.65;
+  color: #334155;
+  word-break: break-word;
+}
+.rich-html-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  margin: 0.5rem 0;
+}
+.rich-html-content p {
+  margin: 0 0 0.75em;
+}
+.rich-html-content h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 1rem 0 0.5rem;
+  color: #0f172a;
+}
+.rich-html-content h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+  margin: 1rem 0 0.5rem;
+  color: #0f172a;
+}
+.rich-html-content h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0.85rem 0 0.4rem;
+  color: #0f172a;
+}
+.rich-html-content ul,
+.rich-html-content ol {
+  padding-left: 1.35rem;
+  margin: 0.5em 0 0.75em;
+}
+.rich-html-content li {
+  margin: 0.25em 0;
+}
+.rich-html-content blockquote {
+  border-left: 4px solid #e2e8f0;
+  padding: 0.35rem 0 0.35rem 1rem;
+  margin: 1em 0;
+  color: #64748b;
+  background: rgba(248, 250, 252, 0.8);
+  border-radius: 0 0.375rem 0.375rem 0;
+}
+.rich-html-content pre,
+.rich-html-content .ql-code-block-container {
+  background: #f1f5f9;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  margin: 0.75em 0;
+}
+.rich-html-content a {
+  color: #059669;
+  text-decoration: underline;
+}
+.rich-html-content a:hover {
+  color: #047857;
+}
+
+/* Simple rich text editor */
+.rich-editor:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
+}
+.rich-editor[data-placeholder]:empty:before {
+  content: attr(data-placeholder);
+  color: rgba(100, 116, 139, 0.9);
+}
+
+/* Login — nền cột phải (khớp gradient cạnh hero) */
+.login-auth-column {
+  background-color: #f1f5f9;
+  background-image: radial-gradient(ellipse 80% 50% at 0% 30%, rgba(22, 163, 74, 0.06), transparent 55%);
+}
+
+/* Login hero (split layout) — hoà vào cột phải */
+.login-hero-panel {
+  background-image:
+    radial-gradient(ellipse 90% 70% at 15% 20%, rgba(34, 197, 94, 0.22), transparent 50%),
+    radial-gradient(ellipse 70% 60% at 90% 80%, rgba(99, 102, 241, 0.18), transparent 45%),
+    linear-gradient(145deg, #0c1222 0%, #14532d 42%, #0f172a 100%);
+}
+.login-hero-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: clamp(72px, 14vw, 200px);
+  background: linear-gradient(to right, transparent, #f1f5f9);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.login-feature-tile {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(10px);
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+.login-feature-tile:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+/* Login / marketing card */
+.auth-card-surface {
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 28px 56px -24px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.95) inset;
+  background: linear-gradient(180deg, #ffffff 0%, rgba(248, 250, 252, 0.99) 100%);
+  overflow: hidden;
+}
+.auth-card-surface::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #16a34a, #22c55e, #14b8a6);
+  border-radius: 24px 24px 0 0;
+}
+
+/* Segmented đăng nhập — bo tròn đồng bộ */
+.login-segmented.ant-segmented {
+  padding: 4px;
+  background: #f1f5f9 !important;
+  border-radius: 12px !important;
+}
+.login-segmented.ant-segmented .ant-segmented-item {
+  border-radius: 10px !important;
+  font-weight: 500;
+}
+.login-segmented.ant-segmented .ant-segmented-item-selected {
+  box-shadow: 0 1px 4px rgba(22, 163, 74, 0.2) !important;
+}
+
+.login-form-fields .ant-form-item {
+  margin-bottom: 1.125rem;
+}
+.login-form-fields .ant-form-item-with-help {
+  margin-bottom: 0.5rem;
+}
+
+/* Chi tiết gói — Steps PT */
+.package-detail-steps.ant-steps-vertical .ant-steps-item-description {
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #64748b;
+}
+
+/* Chat drawer — thanh cuộn gọn */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.35) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.35);
+  border-radius: 999px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
